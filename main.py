@@ -141,11 +141,16 @@ async def crop_image(
                 width = img.width
                 height = img.height
             
-            if x < 0 or y < 0:
-                raise HTTPException(status_code=400, detail="裁剪位置不能为负数")
+            x = max(0, x)
+            y = max(0, y)
             
-            if x + width > img.width or y + height > img.height:
-                raise HTTPException(status_code=400, detail=f"裁剪区域超出图片范围。图片尺寸: {img.width}x{img.height}")
+            if x + width > img.width:
+                width = img.width - x
+            if y + height > img.height:
+                height = img.height - y
+            
+            if width <= 0 or height <= 0:
+                raise HTTPException(status_code=400, detail=f"裁剪区域无效。图片尺寸: {img.width}x{img.height}")
             
             cropped = img.crop((x, y, x + width, y + height))
             
