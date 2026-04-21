@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>AI一键抠图工具</title>
+    <title>AI图片编辑工具</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://unpkg.com/lucide@latest"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -97,195 +97,848 @@
             0% { transform: rotate(0deg); }
             100% { transform: rotate(360deg); }
         }
+        
+        .tab-button {
+            transition: all 0.3s ease;
+        }
+        
+        .tab-button.active {
+            background: linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%);
+            color: white;
+            box-shadow: 0 4px 15px rgba(59, 130, 246, 0.3);
+        }
+        
+        .tab-content {
+            display: none;
+        }
+        
+        .tab-content.active {
+            display: block;
+        }
+        
+        .crop-overlay {
+            position: absolute;
+            border: 2px dashed #3b82f6;
+            cursor: move;
+            background: rgba(59, 130, 246, 0.1);
+        }
+        
+        .crop-handle {
+            position: absolute;
+            width: 12px;
+            height: 12px;
+            background: #3b82f6;
+            border: 2px solid white;
+            border-radius: 50%;
+        }
+        
+        .canvas-container {
+            position: relative;
+            display: inline-block;
+        }
+        
+        #paintCanvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            cursor: crosshair;
+        }
+        
+        .collage-item {
+            position: relative;
+            cursor: grab;
+            transition: transform 0.2s ease;
+        }
+        
+        .collage-item:hover {
+            transform: scale(1.02);
+        }
+        
+        .collage-item.dragging {
+            opacity: 0.5;
+            cursor: grabbing;
+        }
+        
+        .slider-container {
+            width: 100%;
+        }
+        
+        .slider {
+            -webkit-appearance: none;
+            width: 100%;
+            height: 8px;
+            border-radius: 4px;
+            background: #e5e7eb;
+            outline: none;
+        }
+        
+        .slider::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: #3b82f6;
+            cursor: pointer;
+            box-shadow: 0 2px 6px rgba(59, 130, 246, 0.3);
+        }
     </style>
 </head>
 <body class="gradient-bg min-h-screen">
-    <div class="container mx-auto px-4 py-8 max-w-6xl">
-        <header class="text-center mb-12">
-            <div class="glass-effect rounded-3xl p-8 mb-8 inline-block">
-                <div class="flex items-center justify-center gap-3 mb-4">
-                    <i data-lucide="scissors" class="w-10 h-10 text-blue-600"></i>
-                    <h1 class="text-4xl font-bold text-gray-800">AI一键抠图</h1>
+    <div class="container mx-auto px-4 py-8 max-w-7xl">
+        <header class="text-center mb-8">
+            <div class="glass-effect rounded-3xl p-6 mb-6 inline-block">
+                <div class="flex items-center justify-center gap-3 mb-2">
+                    <i data-lucide="scissors" class="w-8 h-8 text-blue-600"></i>
+                    <h1 class="text-3xl font-bold text-gray-800">AI图片编辑工具</h1>
                 </div>
-                <p class="text-gray-600 text-lg">上传图片，智能去除背景，支持纯色背景替换</p>
+                <p class="text-gray-600">抠图、编辑、水印、拼图、物体移除 - 一站式图片处理</p>
             </div>
         </header>
 
+        <nav class="glass-effect rounded-2xl p-2 mb-8">
+            <div class="flex flex-wrap justify-center gap-2">
+                <button class="tab-button active glass-effect px-6 py-3 rounded-xl font-medium flex items-center gap-2" data-tab="removebg">
+                    <i data-lucide="scissors" class="w-5 h-5"></i>
+                    智能抠图
+                </button>
+                <button class="tab-button glass-effect px-6 py-3 rounded-xl font-medium flex items-center gap-2" data-tab="edit">
+                    <i data-lucide="crop" class="w-5 h-5"></i>
+                    图片编辑
+                </button>
+                <button class="tab-button glass-effect px-6 py-3 rounded-xl font-medium flex items-center gap-2" data-tab="watermark">
+                    <i data-lucide="stamp" class="w-5 h-5"></i>
+                    添加水印
+                </button>
+                <button class="tab-button glass-effect px-6 py-3 rounded-xl font-medium flex items-center gap-2" data-tab="collage">
+                    <i data-lucide="layout-grid" class="w-5 h-5"></i>
+                    图片拼接
+                </button>
+                <button class="tab-button glass-effect px-6 py-3 rounded-xl font-medium flex items-center gap-2" data-tab="inpaint">
+                    <i data-lucide="eraser" class="w-5 h-5"></i>
+                    物体移除
+                </button>
+            </div>
+        </nav>
+
         <main>
-            <div class="glass-effect rounded-3xl p-8 mb-8">
-                <div class="mb-8">
-                    <h2 class="text-xl font-semibold text-gray-700 mb-4 flex items-center gap-2">
-                        <i data-lucide="upload" class="w-5 h-5"></i>
-                        上传图片
-                    </h2>
-                    <div 
-                        id="uploadArea" 
-                        class="upload-area glass-effect rounded-2xl border-2 border-dashed border-gray-300 p-12 text-center cursor-pointer hover:border-blue-400"
-                    >
-                        <input 
-                            type="file" 
-                            id="fileInput" 
-                            accept="image/*" 
-                            class="hidden"
+            <div id="tab-removebg" class="tab-content active">
+                <div class="glass-effect rounded-3xl p-8 mb-8">
+                    <div class="mb-8">
+                        <h2 class="text-xl font-semibold text-gray-700 mb-4 flex items-center gap-2">
+                            <i data-lucide="upload" class="w-5 h-5"></i>
+                            上传图片
+                        </h2>
+                        <div 
+                            id="uploadAreaRemovebg" 
+                            class="upload-area glass-effect rounded-2xl border-2 border-dashed border-gray-300 p-12 text-center cursor-pointer hover:border-blue-400"
                         >
-                        <i data-lucide="image-plus" class="w-16 h-16 text-gray-400 mx-auto mb-4"></i>
-                        <p class="text-gray-600 mb-2">点击或拖拽图片到此处</p>
-                        <p class="text-sm text-gray-400">支持 JPG, PNG, WEBP 格式</p>
-                    </div>
-                </div>
-
-                <div id="imagePreviewContainer" class="hidden mb-8">
-                    <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
-                        <div>
-                            <h3 class="text-lg font-medium text-gray-700 mb-3">原图</h3>
-                            <div class="result-image-container rounded-2xl overflow-hidden p-4">
-                                <img id="originalImage" class="max-w-full h-auto mx-auto rounded-xl" alt="原图">
-                            </div>
-                        </div>
-                        <div>
-                            <h3 class="text-lg font-medium text-gray-700 mb-3">处理后</h3>
-                            <div id="resultContainer" class="result-image-container rounded-2xl overflow-hidden p-4 min-h-[200px] flex items-center justify-center">
-                                <p id="resultPlaceholder" class="text-gray-400">处理结果将显示在这里</p>
-                                <img id="resultImage" class="max-w-full h-auto mx-auto rounded-xl hidden" alt="处理结果">
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-                <div id="optionsContainer" class="hidden mb-8">
-                    <h2 class="text-xl font-semibold text-gray-700 mb-4 flex items-center gap-2">
-                        <i data-lucide="palette" class="w-5 h-5"></i>
-                        背景颜色 (可选)
-                    </h2>
-                    <div class="flex flex-wrap gap-4 items-center">
-                        <div class="flex gap-3">
-                            <button 
-                                class="color-option w-10 h-10 rounded-full bg-transparent border-2 border-gray-300 selected"
-                                data-color="transparent"
-                                title="透明背景"
-                            >
-                                <div class="w-full h-full rounded-full bg-checkerboard" style="
-                                    background-image: 
-                                        linear-gradient(45deg, #e5e7eb 25%, transparent 25%),
-                                        linear-gradient(-45deg, #e5e7eb 25%, transparent 25%),
-                                        linear-gradient(45deg, transparent 75%, #e5e7eb 75%),
-                                        linear-gradient(-45deg, transparent 75%, #e5e7eb 75%);
-                                    background-size: 10px 10px;
-                                "></div>
-                            </button>
-                            <button 
-                                class="color-option w-10 h-10 rounded-full bg-white border-2 border-gray-300"
-                                data-color="#ffffff"
-                                title="白色背景"
-                            ></button>
-                            <button 
-                                class="color-option w-10 h-10 rounded-full bg-black border-2 border-gray-300"
-                                data-color="#000000"
-                                title="黑色背景"
-                            ></button>
-                            <button 
-                                class="color-option w-10 h-10 rounded-full bg-blue-500 border-2 border-gray-300"
-                                data-color="#3b82f6"
-                                title="蓝色背景"
-                            ></button>
-                            <button 
-                                class="color-option w-10 h-10 rounded-full bg-green-500 border-2 border-gray-300"
-                                data-color="#10b981"
-                                title="绿色背景"
-                            ></button>
-                            <button 
-                                class="color-option w-10 h-10 rounded-full bg-red-500 border-2 border-gray-300"
-                                data-color="#ef4444"
-                                title="红色背景"
-                            ></button>
-                            <button 
-                                class="color-option w-10 h-10 rounded-full bg-purple-500 border-2 border-gray-300"
-                                data-color="#8b5cf6"
-                                title="紫色背景"
-                            ></button>
-                            <button 
-                                class="color-option w-10 h-10 rounded-full bg-yellow-500 border-2 border-gray-300"
-                                data-color="#eab308"
-                                title="黄色背景"
-                            ></button>
-                        </div>
-                        <div class="flex items-center gap-2">
-                            <span class="text-sm text-gray-600">自定义:</span>
                             <input 
-                                type="color" 
-                                id="customColor" 
-                                value="#ffffff"
-                                class="w-10 h-10 rounded-lg cursor-pointer border-2 border-gray-300"
+                                type="file" 
+                                id="fileInputRemovebg" 
+                                accept="image/*" 
+                                class="hidden"
                             >
+                            <i data-lucide="image-plus" class="w-16 h-16 text-gray-400 mx-auto mb-4"></i>
+                            <p class="text-gray-600 mb-2">点击或拖拽图片到此处</p>
+                            <p class="text-sm text-gray-400">支持 JPG, PNG, WEBP 格式</p>
                         </div>
                     </div>
-                </div>
 
-                <div id="actionButtons" class="hidden flex gap-4 justify-center">
-                    <button 
-                        id="processButton" 
-                        class="btn-primary glass-effect bg-blue-600 text-white px-8 py-3 rounded-xl font-medium flex items-center gap-2 hover:bg-blue-700"
-                    >
-                        <i data-lucide="wand-2" class="w-5 h-5"></i>
-                        开始处理
-                    </button>
-                    <button 
-                        id="downloadButton" 
-                        class="btn-primary glass-effect bg-green-600 text-white px-8 py-3 rounded-xl font-medium flex items-center gap-2 hover:bg-green-700 hidden"
-                    >
-                        <i data-lucide="download" class="w-5 h-5"></i>
-                        下载图片
-                    </button>
-                    <button 
-                        id="resetButton" 
-                        class="btn-primary glass-effect bg-gray-600 text-white px-8 py-3 rounded-xl font-medium flex items-center gap-2 hover:bg-gray-700"
-                    >
-                        <i data-lucide="refresh-cw" class="w-5 h-5"></i>
-                        重新上传
-                    </button>
+                    <div id="imagePreviewContainerRemovebg" class="hidden mb-8">
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+                            <div>
+                                <h3 class="text-lg font-medium text-gray-700 mb-3">原图</h3>
+                                <div class="result-image-container rounded-2xl overflow-hidden p-4">
+                                    <img id="originalImageRemovebg" class="max-w-full h-auto mx-auto rounded-xl" alt="原图">
+                                </div>
+                            </div>
+                            <div>
+                                <h3 class="text-lg font-medium text-gray-700 mb-3">处理后</h3>
+                                <div id="resultContainerRemovebg" class="result-image-container rounded-2xl overflow-hidden p-4 min-h-[200px] flex items-center justify-center">
+                                    <p id="resultPlaceholderRemovebg" class="text-gray-400">处理结果将显示在这里</p>
+                                    <img id="resultImageRemovebg" class="max-w-full h-auto mx-auto rounded-xl hidden" alt="处理结果">
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div id="optionsContainerRemovebg" class="hidden mb-8">
+                        <h2 class="text-xl font-semibold text-gray-700 mb-4 flex items-center gap-2">
+                            <i data-lucide="palette" class="w-5 h-5"></i>
+                            背景颜色 (可选)
+                        </h2>
+                        <div class="flex flex-wrap gap-4 items-center">
+                            <div class="flex gap-3">
+                                <button 
+                                    class="color-option w-10 h-10 rounded-full bg-transparent border-2 border-gray-300 selected"
+                                    data-color="transparent"
+                                    title="透明背景"
+                                >
+                                    <div class="w-full h-full rounded-full bg-checkerboard" style="
+                                        background-image: 
+                                            linear-gradient(45deg, #e5e7eb 25%, transparent 25%),
+                                            linear-gradient(-45deg, #e5e7eb 25%, transparent 25%),
+                                            linear-gradient(45deg, transparent 75%, #e5e7eb 75%),
+                                            linear-gradient(-45deg, transparent 75%, #e5e7eb 75%);
+                                        background-size: 10px 10px;
+                                    "></div>
+                                </button>
+                                <button 
+                                    class="color-option w-10 h-10 rounded-full bg-white border-2 border-gray-300"
+                                    data-color="#ffffff"
+                                    title="白色背景"
+                                ></button>
+                                <button 
+                                    class="color-option w-10 h-10 rounded-full bg-black border-2 border-gray-300"
+                                    data-color="#000000"
+                                    title="黑色背景"
+                                ></button>
+                                <button 
+                                    class="color-option w-10 h-10 rounded-full bg-blue-500 border-2 border-gray-300"
+                                    data-color="#3b82f6"
+                                    title="蓝色背景"
+                                ></button>
+                                <button 
+                                    class="color-option w-10 h-10 rounded-full bg-green-500 border-2 border-gray-300"
+                                    data-color="#10b981"
+                                    title="绿色背景"
+                                ></button>
+                                <button 
+                                    class="color-option w-10 h-10 rounded-full bg-red-500 border-2 border-gray-300"
+                                    data-color="#ef4444"
+                                    title="红色背景"
+                                ></button>
+                                <button 
+                                    class="color-option w-10 h-10 rounded-full bg-purple-500 border-2 border-gray-300"
+                                    data-color="#8b5cf6"
+                                    title="紫色背景"
+                                ></button>
+                                <button 
+                                    class="color-option w-10 h-10 rounded-full bg-yellow-500 border-2 border-gray-300"
+                                    data-color="#eab308"
+                                    title="黄色背景"
+                                ></button>
+                            </div>
+                            <div class="flex items-center gap-2">
+                                <span class="text-sm text-gray-600">自定义:</span>
+                                <input 
+                                    type="color" 
+                                    id="customColorRemovebg" 
+                                    value="#ffffff"
+                                    class="w-10 h-10 rounded-lg cursor-pointer border-2 border-gray-300"
+                                >
+                            </div>
+                        </div>
+                    </div>
+
+                    <div id="actionButtonsRemovebg" class="hidden flex gap-4 justify-center">
+                        <button 
+                            id="processButtonRemovebg" 
+                            class="btn-primary glass-effect bg-blue-600 text-white px-8 py-3 rounded-xl font-medium flex items-center gap-2 hover:bg-blue-700"
+                        >
+                            <i data-lucide="wand-2" class="w-5 h-5"></i>
+                            开始处理
+                        </button>
+                        <button 
+                            id="downloadButtonRemovebg" 
+                            class="btn-primary glass-effect bg-green-600 text-white px-8 py-3 rounded-xl font-medium flex items-center gap-2 hover:bg-green-700 hidden"
+                        >
+                            <i data-lucide="download" class="w-5 h-5"></i>
+                            下载图片
+                        </button>
+                        <button 
+                            id="resetButtonRemovebg" 
+                            class="btn-primary glass-effect bg-gray-600 text-white px-8 py-3 rounded-xl font-medium flex items-center gap-2 hover:bg-gray-700"
+                        >
+                            <i data-lucide="refresh-cw" class="w-5 h-5"></i>
+                            重新上传
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <div id="tab-edit" class="tab-content">
+                <div class="glass-effect rounded-3xl p-8 mb-8">
+                    <div class="mb-8">
+                        <h2 class="text-xl font-semibold text-gray-700 mb-4 flex items-center gap-2">
+                            <i data-lucide="upload" class="w-5 h-5"></i>
+                            上传图片
+                        </h2>
+                        <div 
+                            id="uploadAreaEdit" 
+                            class="upload-area glass-effect rounded-2xl border-2 border-dashed border-gray-300 p-12 text-center cursor-pointer hover:border-blue-400"
+                        >
+                            <input 
+                                type="file" 
+                                id="fileInputEdit" 
+                                accept="image/*" 
+                                class="hidden"
+                            >
+                            <i data-lucide="image-plus" class="w-16 h-16 text-gray-400 mx-auto mb-4"></i>
+                            <p class="text-gray-600 mb-2">点击或拖拽图片到此处</p>
+                            <p class="text-sm text-gray-400">支持 JPG, PNG, WEBP 格式</p>
+                        </div>
+                    </div>
+
+                    <div id="editToolsContainer" class="hidden mb-8">
+                        <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+                            <div class="lg:col-span-2">
+                                <h3 class="text-lg font-medium text-gray-700 mb-3">图片预览</h3>
+                                <div class="result-image-container rounded-2xl overflow-hidden p-4">
+                                    <div id="editImageContainer" class="relative inline-block">
+                                        <img id="editImage" class="max-w-full h-auto rounded-xl" alt="编辑图片">
+                                        <div id="cropOverlay" class="crop-overlay hidden">
+                                            <div class="crop-handle" style="top: -6px; left: -6px; cursor: nw-resize;" data-handle="nw"></div>
+                                            <div class="crop-handle" style="top: -6px; right: -6px; cursor: ne-resize;" data-handle="ne"></div>
+                                            <div class="crop-handle" style="bottom: -6px; left: -6px; cursor: sw-resize;" data-handle="sw"></div>
+                                            <div class="crop-handle" style="bottom: -6px; right: -6px; cursor: se-resize;" data-handle="se"></div>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="mt-4 flex gap-4">
+                                    <h4 class="text-sm text-gray-600">处理后预览:</h4>
+                                </div>
+                                <div id="editResultContainer" class="result-image-container rounded-2xl overflow-hidden p-4 min-h-[100px] flex items-center justify-center">
+                                    <p id="editResultPlaceholder" class="text-gray-400">处理结果将显示在这里</p>
+                                    <img id="editResultImage" class="max-w-full h-auto rounded-xl hidden" alt="编辑结果">
+                                </div>
+                            </div>
+
+                            <div>
+                                <h3 class="text-lg font-medium text-gray-700 mb-4">编辑工具</h3>
+                                
+                                <div class="space-y-6">
+                                    <div>
+                                        <h4 class="font-medium text-gray-700 mb-3 flex items-center gap-2">
+                                            <i data-lucide="crop" class="w-4 h-4"></i>
+                                            自由裁剪
+                                        </h4>
+                                        <button id="toggleCrop" class="w-full glass-effect bg-blue-500 text-white px-4 py-2 rounded-lg font-medium hover:bg-blue-600 transition-colors mb-2">
+                                            启用裁剪模式
+                                        </button>
+                                        <div id="cropInfo" class="hidden text-sm text-gray-600 bg-gray-50 rounded-lg p-3">
+                                            <p>位置: <span id="cropPosition">0, 0</span></p>
+                                            <p>尺寸: <span id="cropSize">0 x 0</span></p>
+                                        </div>
+                                        <button id="applyCrop" class="w-full glass-effect bg-green-500 text-white px-4 py-2 rounded-lg font-medium hover:bg-green-600 transition-colors mt-2 hidden">
+                                            应用裁剪
+                                        </button>
+                                    </div>
+
+                                    <div>
+                                        <h4 class="font-medium text-gray-700 mb-3 flex items-center gap-2">
+                                            <i data-lucide="rotate-cw" class="w-4 h-4"></i>
+                                            旋转翻转
+                                        </h4>
+                                        <div class="grid grid-cols-2 gap-2 mb-3">
+                                            <button id="rotateLeft" class="glass-effect bg-gray-100 text-gray-700 px-3 py-2 rounded-lg font-medium hover:bg-gray-200 transition-colors">
+                                                ↺ 左旋90°
+                                            </button>
+                                            <button id="rotateRight" class="glass-effect bg-gray-100 text-gray-700 px-3 py-2 rounded-lg font-medium hover:bg-gray-200 transition-colors">
+                                                ↻ 右旋90°
+                                            </button>
+                                            <button id="flipHorizontal" class="glass-effect bg-gray-100 text-gray-700 px-3 py-2 rounded-lg font-medium hover:bg-gray-200 transition-colors">
+                                                ↔ 水平翻转
+                                            </button>
+                                            <button id="flipVertical" class="glass-effect bg-gray-100 text-gray-700 px-3 py-2 rounded-lg font-medium hover:bg-gray-200 transition-colors">
+                                                ↕ 垂直翻转
+                                            </button>
+                                        </div>
+                                        <div class="mb-2">
+                                            <label class="text-sm text-gray-600">自定义角度: <span id="rotateAngleValue">0°</span></label>
+                                            <input type="range" id="rotateAngle" min="-180" max="180" value="0" class="slider w-full">
+                                        </div>
+                                        <button id="applyRotate" class="w-full glass-effect bg-green-500 text-white px-4 py-2 rounded-lg font-medium hover:bg-green-600 transition-colors">
+                                            应用旋转
+                                        </button>
+                                    </div>
+
+                                    <div>
+                                        <h4 class="font-medium text-gray-700 mb-3 flex items-center gap-2">
+                                            <i data-lucide="maximize" class="w-4 h-4"></i>
+                                            尺寸调整
+                                        </h4>
+                                        <div class="space-y-2">
+                                            <div class="flex items-center gap-2">
+                                                <label class="text-sm text-gray-600 w-16">宽度:</label>
+                                                <input type="number" id="resizeWidth" class="flex-1 glass-effect border border-gray-300 rounded-lg px-3 py-2" placeholder="自动">
+                                                <span class="text-sm text-gray-500">px</span>
+                                            </div>
+                                            <div class="flex items-center gap-2">
+                                                <label class="text-sm text-gray-600 w-16">高度:</label>
+                                                <input type="number" id="resizeHeight" class="flex-1 glass-effect border border-gray-300 rounded-lg px-3 py-2" placeholder="自动">
+                                                <span class="text-sm text-gray-500">px</span>
+                                            </div>
+                                            <div class="flex items-center gap-2">
+                                                <input type="checkbox" id="maintainAspectRatio" checked class="w-4 h-4">
+                                                <label for="maintainAspectRatio" class="text-sm text-gray-600">保持宽高比</label>
+                                            </div>
+                                            <div id="originalSizeInfo" class="text-xs text-gray-500"></div>
+                                        </div>
+                                        <button id="applyResize" class="w-full glass-effect bg-green-500 text-white px-4 py-2 rounded-lg font-medium hover:bg-green-600 transition-colors mt-3">
+                                            应用尺寸调整
+                                        </button>
+                                    </div>
+
+                                    <div>
+                                        <h4 class="font-medium text-gray-700 mb-3 flex items-center gap-2">
+                                            <i data-lucide="file-type" class="w-4 h-4"></i>
+                                            格式转换
+                                        </h4>
+                                        <select id="convertFormat" class="w-full glass-effect border border-gray-300 rounded-lg px-3 py-2 mb-3">
+                                            <option value="PNG">PNG (支持透明)</option>
+                                            <option value="JPEG">JPEG (压缩较小)</option>
+                                            <option value="WEBP">WebP (现代格式)</option>
+                                            <option value="BMP">BMP (无损)</option>
+                                        </select>
+                                        <button id="applyConvert" class="w-full glass-effect bg-green-500 text-white px-4 py-2 rounded-lg font-medium hover:bg-green-600 transition-colors">
+                                            转换并下载
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div id="actionButtonsEdit" class="hidden flex gap-4 justify-center">
+                        <button 
+                            id="downloadButtonEdit" 
+                            class="btn-primary glass-effect bg-green-600 text-white px-8 py-3 rounded-xl font-medium flex items-center gap-2 hover:bg-green-700"
+                        >
+                            <i data-lucide="download" class="w-5 h-5"></i>
+                            下载图片
+                        </button>
+                        <button 
+                            id="resetButtonEdit" 
+                            class="btn-primary glass-effect bg-gray-600 text-white px-8 py-3 rounded-xl font-medium flex items-center gap-2 hover:bg-gray-700"
+                        >
+                            <i data-lucide="refresh-cw" class="w-5 h-5"></i>
+                            重新上传
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <div id="tab-watermark" class="tab-content">
+                <div class="glass-effect rounded-3xl p-8 mb-8">
+                    <div class="mb-8">
+                        <h2 class="text-xl font-semibold text-gray-700 mb-4 flex items-center gap-2">
+                            <i data-lucide="upload" class="w-5 h-5"></i>
+                            上传图片
+                        </h2>
+                        <div 
+                            id="uploadAreaWatermark" 
+                            class="upload-area glass-effect rounded-2xl border-2 border-dashed border-gray-300 p-12 text-center cursor-pointer hover:border-blue-400"
+                        >
+                            <input 
+                                type="file" 
+                                id="fileInputWatermark" 
+                                accept="image/*" 
+                                class="hidden"
+                            >
+                            <i data-lucide="image-plus" class="w-16 h-16 text-gray-400 mx-auto mb-4"></i>
+                            <p class="text-gray-600 mb-2">点击或拖拽图片到此处</p>
+                            <p class="text-sm text-gray-400">支持 JPG, PNG, WEBP 格式</p>
+                        </div>
+                    </div>
+
+                    <div id="watermarkToolsContainer" class="hidden mb-8">
+                        <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+                            <div class="lg:col-span-2">
+                                <h3 class="text-lg font-medium text-gray-700 mb-3">图片预览</h3>
+                                <div class="result-image-container rounded-2xl overflow-hidden p-4">
+                                    <img id="watermarkImage" class="max-w-full h-auto mx-auto rounded-xl" alt="水印图片">
+                                </div>
+                                <div class="mt-4 flex gap-4">
+                                    <h4 class="text-sm text-gray-600">水印效果预览:</h4>
+                                </div>
+                                <div id="watermarkResultContainer" class="result-image-container rounded-2xl overflow-hidden p-4 min-h-[100px] flex items-center justify-center">
+                                    <p id="watermarkResultPlaceholder" class="text-gray-400">水印效果将显示在这里</p>
+                                    <img id="watermarkResultImage" class="max-w-full h-auto rounded-xl hidden" alt="水印结果">
+                                </div>
+                            </div>
+
+                            <div>
+                                <h3 class="text-lg font-medium text-gray-700 mb-4">水印设置</h3>
+                                
+                                <div class="space-y-6">
+                                    <div>
+                                        <div class="flex gap-2 mb-4">
+                                            <button id="textWatermarkTab" class="flex-1 glass-effect bg-blue-500 text-white px-4 py-2 rounded-lg font-medium hover:bg-blue-600 transition-colors">
+                                                文字水印
+                                            </button>
+                                            <button id="imageWatermarkTab" class="flex-1 glass-effect bg-gray-100 text-gray-700 px-4 py-2 rounded-lg font-medium hover:bg-gray-200 transition-colors">
+                                                图片水印
+                                            </button>
+                                        </div>
+
+                                        <div id="textWatermarkSettings" class="space-y-4">
+                                            <div>
+                                                <label class="text-sm text-gray-600 block mb-2">水印文字:</label>
+                                                <input type="text" id="watermarkText" class="w-full glass-effect border border-gray-300 rounded-lg px-3 py-2" placeholder="请输入水印文字" value="WATERMARK">
+                                            </div>
+                                            <div>
+                                                <label class="text-sm text-gray-600 block mb-2">字体大小: <span id="fontSizeValue">36</span>px</label>
+                                                <input type="range" id="watermarkFontSize" min="12" max="120" value="36" class="slider w-full">
+                                            </div>
+                                            <div class="flex items-center gap-4">
+                                                <div class="flex-1">
+                                                    <label class="text-sm text-gray-600 block mb-2">颜色:</label>
+                                                    <input type="color" id="watermarkColor" value="#FFFFFF" class="w-full h-10 rounded-lg cursor-pointer border-2 border-gray-300">
+                                                </div>
+                                                <div class="flex-1">
+                                                    <label class="text-sm text-gray-600 block mb-2">透明度: <span id="opacityValue">50</span>%</label>
+                                                    <input type="range" id="watermarkOpacity" min="10" max="100" value="50" class="slider w-full">
+                                                </div>
+                                            </div>
+                                            <div>
+                                                <label class="text-sm text-gray-600 block mb-2">位置:</label>
+                                                <select id="watermarkPosition" class="w-full glass-effect border border-gray-300 rounded-lg px-3 py-2">
+                                                    <option value="top-left">左上角</option>
+                                                    <option value="top-right">右上角</option>
+                                                    <option value="bottom-left">左下角</option>
+                                                    <option value="bottom-right" selected>右下角</option>
+                                                    <option value="center">居中</option>
+                                                </select>
+                                            </div>
+                                            <div>
+                                                <label class="text-sm text-gray-600 block mb-2">旋转角度: <span id="textRotationValue">0</span>°</label>
+                                                <input type="range" id="watermarkRotation" min="-45" max="45" value="0" class="slider w-full">
+                                            </div>
+                                        </div>
+
+                                        <div id="imageWatermarkSettings" class="hidden space-y-4">
+                                            <div>
+                                                <label class="text-sm text-gray-600 block mb-2">上传Logo图片:</label>
+                                                <div class="upload-area glass-effect rounded-xl border-2 border-dashed border-gray-300 p-4 text-center cursor-pointer hover:border-blue-400" id="logoUploadArea">
+                                                    <input type="file" id="logoFileInput" accept="image/*" class="hidden">
+                                                    <i data-lucide="image-plus" class="w-8 h-8 text-gray-400 mx-auto mb-2"></i>
+                                                    <p class="text-sm text-gray-600">点击上传Logo</p>
+                                                </div>
+                                                <div id="logoPreviewContainer" class="hidden mt-2">
+                                                    <img id="logoPreview" class="max-h-20 mx-auto rounded-lg" alt="Logo预览">
+                                                </div>
+                                            </div>
+                                            <div>
+                                                <label class="text-sm text-gray-600 block mb-2">缩放比例: <span id="logoScaleValue">20</span>%</label>
+                                                <input type="range" id="logoScale" min="5" max="100" value="20" class="slider w-full">
+                                            </div>
+                                            <div>
+                                                <label class="text-sm text-gray-600 block mb-2">透明度: <span id="logoOpacityValue">50</span>%</label>
+                                                <input type="range" id="logoOpacity" min="10" max="100" value="50" class="slider w-full">
+                                            </div>
+                                            <div>
+                                                <label class="text-sm text-gray-600 block mb-2">位置:</label>
+                                                <select id="logoPosition" class="w-full glass-effect border border-gray-300 rounded-lg px-3 py-2">
+                                                    <option value="top-left">左上角</option>
+                                                    <option value="top-right">右上角</option>
+                                                    <option value="bottom-left">左下角</option>
+                                                    <option value="bottom-right" selected>右下角</option>
+                                                    <option value="center">居中</option>
+                                                </select>
+                                            </div>
+                                            <div class="flex items-center gap-2">
+                                                <input type="checkbox" id="tileWatermark" class="w-4 h-4">
+                                                <label for="tileWatermark" class="text-sm text-gray-600">平铺水印</label>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <button id="previewWatermark" class="w-full glass-effect bg-blue-500 text-white px-4 py-3 rounded-lg font-medium hover:bg-blue-600 transition-colors">
+                                        预览水印效果
+                                    </button>
+                                    <button id="applyWatermark" class="w-full glass-effect bg-green-500 text-white px-4 py-3 rounded-lg font-medium hover:bg-green-600 transition-colors">
+                                        应用水印
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div id="actionButtonsWatermark" class="hidden flex gap-4 justify-center">
+                        <button 
+                            id="downloadButtonWatermark" 
+                            class="btn-primary glass-effect bg-green-600 text-white px-8 py-3 rounded-xl font-medium flex items-center gap-2 hover:bg-green-700"
+                        >
+                            <i data-lucide="download" class="w-5 h-5"></i>
+                            下载图片
+                        </button>
+                        <button 
+                            id="resetButtonWatermark" 
+                            class="btn-primary glass-effect bg-gray-600 text-white px-8 py-3 rounded-xl font-medium flex items-center gap-2 hover:bg-gray-700"
+                        >
+                            <i data-lucide="refresh-cw" class="w-5 h-5"></i>
+                            重新上传
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <div id="tab-collage" class="tab-content">
+                <div class="glass-effect rounded-3xl p-8 mb-8">
+                    <div class="mb-8">
+                        <h2 class="text-xl font-semibold text-gray-700 mb-4 flex items-center gap-2">
+                            <i data-lucide="upload" class="w-5 h-5"></i>
+                            上传图片（至少2张）
+                        </h2>
+                        <div 
+                            id="uploadAreaCollage" 
+                            class="upload-area glass-effect rounded-2xl border-2 border-dashed border-gray-300 p-12 text-center cursor-pointer hover:border-blue-400"
+                        >
+                            <input 
+                                type="file" 
+                                id="fileInputCollage" 
+                                accept="image/*" 
+                                multiple
+                                class="hidden"
+                            >
+                            <i data-lucide="images" class="w-16 h-16 text-gray-400 mx-auto mb-4"></i>
+                            <p class="text-gray-600 mb-2">点击或拖拽多张图片到此处</p>
+                            <p class="text-sm text-gray-400">支持多选上传，至少选择2张图片</p>
+                        </div>
+                    </div>
+
+                    <div id="collageToolsContainer" class="hidden mb-8">
+                        <div class="grid grid-cols-1 lg:grid-cols-4 gap-8">
+                            <div class="lg:col-span-1">
+                                <h3 class="text-lg font-medium text-gray-700 mb-4">拼接设置</h3>
+                                
+                                <div class="space-y-6">
+                                    <div>
+                                        <label class="text-sm text-gray-600 block mb-2">拼接模式:</label>
+                                        <select id="collageMode" class="w-full glass-effect border border-gray-300 rounded-lg px-3 py-2">
+                                            <option value="horizontal">横向拼接</option>
+                                            <option value="vertical">纵向拼接</option>
+                                            <option value="grid">网格拼接</option>
+                                        </select>
+                                    </div>
+
+                                    <div id="gridSettings" class="hidden">
+                                        <label class="text-sm text-gray-600 block mb-2">每行图片数: <span id="gridColsValue">2</span></label>
+                                        <input type="range" id="gridCols" min="2" max="6" value="2" class="slider w-full">
+                                    </div>
+
+                                    <div>
+                                        <label class="text-sm text-gray-600 block mb-2">间距: <span id="collageSpacingValue">10</span>px</label>
+                                        <input type="range" id="collageSpacing" min="0" max="50" value="10" class="slider w-full">
+                                    </div>
+
+                                    <div>
+                                        <label class="text-sm text-gray-600 block mb-2">背景颜色:</label>
+                                        <input type="color" id="collageBgColor" value="#FFFFFF" class="w-full h-10 rounded-lg cursor-pointer border-2 border-gray-300">
+                                    </div>
+
+                                    <button id="previewCollage" class="w-full glass-effect bg-blue-500 text-white px-4 py-3 rounded-lg font-medium hover:bg-blue-600 transition-colors">
+                                        预览拼接效果
+                                    </button>
+                                    <button id="applyCollage" class="w-full glass-effect bg-green-500 text-white px-4 py-3 rounded-lg font-medium hover:bg-green-600 transition-colors">
+                                        生成拼接图
+                                    </button>
+                                </div>
+                            </div>
+
+                            <div class="lg:col-span-3">
+                                <div>
+                                    <h3 class="text-lg font-medium text-gray-700 mb-3 flex items-center justify-between">
+                                        <span>已上传图片 (可拖拽排序)</span>
+                                        <span id="imageCount" class="text-sm text-gray-500">0 张</span>
+                                    </h3>
+                                    <div id="collageImageList" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4 mb-8">
+                                    </div>
+                                </div>
+
+                                <div>
+                                    <h3 class="text-lg font-medium text-gray-700 mb-3">拼接预览</h3>
+                                    <div id="collageResultContainer" class="result-image-container rounded-2xl overflow-hidden p-4 min-h-[100px] flex items-center justify-center">
+                                        <p id="collageResultPlaceholder" class="text-gray-400">拼接效果将显示在这里</p>
+                                        <img id="collageResultImage" class="max-w-full h-auto rounded-xl hidden" alt="拼接结果">
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div id="actionButtonsCollage" class="hidden flex gap-4 justify-center">
+                        <button 
+                            id="downloadButtonCollage" 
+                            class="btn-primary glass-effect bg-green-600 text-white px-8 py-3 rounded-xl font-medium flex items-center gap-2 hover:bg-green-700"
+                        >
+                            <i data-lucide="download" class="w-5 h-5"></i>
+                            下载拼接图
+                        </button>
+                        <button 
+                            id="resetButtonCollage" 
+                            class="btn-primary glass-effect bg-gray-600 text-white px-8 py-3 rounded-xl font-medium flex items-center gap-2 hover:bg-gray-700"
+                        >
+                            <i data-lucide="refresh-cw" class="w-5 h-5"></i>
+                            重新上传
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <div id="tab-inpaint" class="tab-content">
+                <div class="glass-effect rounded-3xl p-8 mb-8">
+                    <div class="mb-8">
+                        <h2 class="text-xl font-semibold text-gray-700 mb-4 flex items-center gap-2">
+                            <i data-lucide="upload" class="w-5 h-5"></i>
+                            上传图片
+                        </h2>
+                        <div 
+                            id="uploadAreaInpaint" 
+                            class="upload-area glass-effect rounded-2xl border-2 border-dashed border-gray-300 p-12 text-center cursor-pointer hover:border-blue-400"
+                        >
+                            <input 
+                                type="file" 
+                                id="fileInputInpaint" 
+                                accept="image/*" 
+                                class="hidden"
+                            >
+                            <i data-lucide="image-plus" class="w-16 h-16 text-gray-400 mx-auto mb-4"></i>
+                            <p class="text-gray-600 mb-2">点击或拖拽图片到此处</p>
+                            <p class="text-sm text-gray-400">支持 JPG, PNG, WEBP 格式</p>
+                        </div>
+                    </div>
+
+                    <div id="inpaintToolsContainer" class="hidden mb-8">
+                        <div class="grid grid-cols-1 lg:grid-cols-4 gap-8">
+                            <div class="lg:col-span-1">
+                                <h3 class="text-lg font-medium text-gray-700 mb-4">涂抹工具</h3>
+                                
+                                <div class="space-y-6">
+                                    <div>
+                                        <label class="text-sm text-gray-600 block mb-2">画笔大小: <span id="brushSizeValue">20</span>px</label>
+                                        <input type="range" id="brushSize" min="5" max="100" value="20" class="slider w-full">
+                                    </div>
+
+                                    <div>
+                                        <label class="text-sm text-gray-600 block mb-2">画笔颜色:</label>
+                                        <div class="flex gap-2">
+                                            <button class="w-10 h-10 rounded-full bg-red-500 border-2 border-gray-300 selected color-option" data-brush-color="#ef4444" title="红色"></button>
+                                            <button class="w-10 h-10 rounded-full bg-green-500 border-2 border-gray-300 color-option" data-brush-color="#22c55e" title="绿色"></button>
+                                            <button class="w-10 h-10 rounded-full bg-blue-500 border-2 border-gray-300 color-option" data-brush-color="#3b82f6" title="蓝色"></button>
+                                            <button class="w-10 h-10 rounded-full bg-black border-2 border-gray-300 color-option" data-brush-color="#000000" title="黑色"></button>
+                                        </div>
+                                    </div>
+
+                                    <div class="space-y-2">
+                                        <button id="clearMask" class="w-full glass-effect bg-gray-100 text-gray-700 px-4 py-2 rounded-lg font-medium hover:bg-gray-200 transition-colors">
+                                            清除涂抹
+                                        </button>
+                                        <button id="undoMask" class="w-full glass-effect bg-gray-100 text-gray-700 px-4 py-2 rounded-lg font-medium hover:bg-gray-200 transition-colors">
+                                            撤销上一步
+                                        </button>
+                                    </div>
+
+                                    <div class="pt-4 border-t border-gray-200">
+                                        <p class="text-sm text-gray-600 mb-3">使用说明：</p>
+                                        <ul class="text-xs text-gray-500 space-y-1">
+                                            <li>• 用画笔涂抹需要移除的物体</li>
+                                            <li>• 涂抹区域将被AI智能填充</li>
+                                            <li>• 涂抹越精确，修复效果越好</li>
+                                        </ul>
+                                    </div>
+
+                                    <button id="applyInpaint" class="w-full glass-effect bg-green-500 text-white px-4 py-3 rounded-lg font-medium hover:bg-green-600 transition-colors">
+                                        开始修复
+                                    </button>
+                                </div>
+                            </div>
+
+                            <div class="lg:col-span-3">
+                                <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+                                    <div>
+                                        <h3 class="text-lg font-medium text-gray-700 mb-3">原图（涂抹区域）</h3>
+                                        <div class="canvas-container result-image-container rounded-2xl overflow-hidden p-4">
+                                            <img id="inpaintImage" class="max-w-full h-auto rounded-xl" alt="涂抹图片">
+                                            <canvas id="paintCanvas"></canvas>
+                                        </div>
+                                    </div>
+                                    <div>
+                                        <h3 class="text-lg font-medium text-gray-700 mb-3">修复结果</h3>
+                                        <div id="inpaintResultContainer" class="result-image-container rounded-2xl overflow-hidden p-4 min-h-[200px] flex items-center justify-center">
+                                            <p id="inpaintResultPlaceholder" class="text-gray-400">修复结果将显示在这里</p>
+                                            <img id="inpaintResultImage" class="max-w-full h-auto rounded-xl hidden" alt="修复结果">
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div id="actionButtonsInpaint" class="hidden flex gap-4 justify-center">
+                        <button 
+                            id="downloadButtonInpaint" 
+                            class="btn-primary glass-effect bg-green-600 text-white px-8 py-3 rounded-xl font-medium flex items-center gap-2 hover:bg-green-700"
+                        >
+                            <i data-lucide="download" class="w-5 h-5"></i>
+                            下载图片
+                        </button>
+                        <button 
+                            id="resetButtonInpaint" 
+                            class="btn-primary glass-effect bg-gray-600 text-white px-8 py-3 rounded-xl font-medium flex items-center gap-2 hover:bg-gray-700"
+                        >
+                            <i data-lucide="refresh-cw" class="w-5 h-5"></i>
+                            重新上传
+                        </button>
+                    </div>
                 </div>
             </div>
 
             <div class="glass-effect rounded-3xl p-8">
                 <h2 class="text-xl font-semibold text-gray-700 mb-4 flex items-center gap-2">
                     <i data-lucide="info" class="w-5 h-5"></i>
-                    使用说明
+                    功能介绍
                 </h2>
-                <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                <div class="grid grid-cols-1 md:grid-cols-5 gap-6">
                     <div class="text-center">
                         <div class="glass-effect rounded-2xl p-6 mb-3">
-                            <i data-lucide="upload-cloud" class="w-10 h-10 text-blue-500 mx-auto"></i>
+                            <i data-lucide="scissors" class="w-10 h-10 text-blue-500 mx-auto"></i>
                         </div>
-                        <h3 class="font-medium text-gray-700 mb-1">1. 上传图片</h3>
-                        <p class="text-sm text-gray-500">支持 JPG, PNG, WEBP 等常见格式</p>
+                        <h3 class="font-medium text-gray-700 mb-1">智能抠图</h3>
+                        <p class="text-sm text-gray-500">AI自动识别主体，去除背景，支持背景替换</p>
                     </div>
                     <div class="text-center">
                         <div class="glass-effect rounded-2xl p-6 mb-3">
-                            <i data-lucide="wand-2" class="w-10 h-10 text-green-500 mx-auto"></i>
+                            <i data-lucide="crop" class="w-10 h-10 text-green-500 mx-auto"></i>
                         </div>
-                        <h3 class="font-medium text-gray-700 mb-1">2. 智能处理</h3>
-                        <p class="text-sm text-gray-500">AI 自动识别主体，去除背景</p>
+                        <h3 class="font-medium text-gray-700 mb-1">图片编辑</h3>
+                        <p class="text-sm text-gray-500">裁剪、旋转、调整尺寸、格式转换</p>
                     </div>
                     <div class="text-center">
                         <div class="glass-effect rounded-2xl p-6 mb-3">
-                            <i data-lucide="download" class="w-10 h-10 text-purple-500 mx-auto"></i>
+                            <i data-lucide="stamp" class="w-10 h-10 text-purple-500 mx-auto"></i>
                         </div>
-                        <h3 class="font-medium text-gray-700 mb-1">3. 下载结果</h3>
-                        <p class="text-sm text-gray-500">输出透明 PNG，支持背景替换</p>
+                        <h3 class="font-medium text-gray-700 mb-1">添加水印</h3>
+                        <p class="text-sm text-gray-500">支持文字水印和图片Logo水印</p>
+                    </div>
+                    <div class="text-center">
+                        <div class="glass-effect rounded-2xl p-6 mb-3">
+                            <i data-lucide="layout-grid" class="w-10 h-10 text-orange-500 mx-auto"></i>
+                        </div>
+                        <h3 class="font-medium text-gray-700 mb-1">图片拼接</h3>
+                        <p class="text-sm text-gray-500">横向、纵向、网格拼接，支持拖拽排序</p>
+                    </div>
+                    <div class="text-center">
+                        <div class="glass-effect rounded-2xl p-6 mb-3">
+                            <i data-lucide="eraser" class="w-10 h-10 text-red-500 mx-auto"></i>
+                        </div>
+                        <h3 class="font-medium text-gray-700 mb-1">物体移除</h3>
+                        <p class="text-sm text-gray-500">涂抹区域，AI智能填充修复</p>
                     </div>
                 </div>
             </div>
         </main>
 
         <footer class="text-center mt-12 text-gray-500 text-sm">
-            <p>AI 一键抠图工具 | 基于 RMBG-1.4 模型</p>
+            <p>AI图片编辑工具 | 基于 RMBG-1.4 和 IOPaint</p>
         </footer>
     </div>
 
     <div id="loadingOverlay" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center hidden z-50">
         <div class="glass-effect rounded-2xl p-8 flex flex-col items-center">
             <div class="loader mb-4"></div>
-            <p class="text-gray-700 font-medium">正在处理图片，请稍候...</p>
+            <p id="loadingText" class="text-gray-700 font-medium">正在处理图片，请稍候...</p>
         </div>
     </div>
 
