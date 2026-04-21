@@ -3,3 +3,4 @@ uvicorn
 rembg>=2.0.62
 pillow
 python-multipart
+iopaint
